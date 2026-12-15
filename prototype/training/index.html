@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; worker-src blob:">
+  <title>Практика — прототип тренировки</title>
+  <!-- Временный прототип: три компоновки одной тренировки, переключаемые через ?variant=. -->
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #172a26;
+      --muted: #52635c;
+      --line: #dce5df;
+      --paper: #fff;
+      --bg: #f1f5f0;
+      --green: #165c47;
+      --green-light: #e7f2eb;
+      --red: #a13833;
+      font: 15px/1.5 system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--bg); padding-bottom: 78px; }
+    button, textarea { font: inherit; }
+    button { cursor: pointer; color: inherit; }
+    button:disabled { cursor: wait; opacity: .65; }
+    button:focus-visible, a:focus-visible, textarea:focus-visible { outline: 2px solid #ac562d; outline-offset: 3px; }
+    .top { background: var(--paper); border-bottom: 1px solid var(--line); padding: 14px max(24px, calc((100% - 1520px) / 2)); display: flex; align-items: center; gap: 14px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 750; }
+    .mark { background: var(--green); color: white; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; }
+    .guest { margin-left: auto; font-size: 13px; color: var(--muted); }
+    main { max-width: 1568px; padding: 26px 24px; margin: auto; }
+    .context { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+    .context p { margin: 0; color: var(--muted); font-size: 13px; }
+    .context .progress { color: var(--green); margin-left: 10px; font-weight: 700; }
+    h1 { font-size: clamp(29px, 3.2vw, 42px); line-height: 1.12; letter-spacing: -.045em; margin: 6px 0 0; }
+    h2 { font-size: 20px; letter-spacing: -.025em; margin: 0 0 12px; }
+    h3 { font-size: 15px; margin: 18px 0 6px; }
+    p { margin: 0 0 12px; }
+    p:last-child { margin-bottom: 0; }
+    .button { border: 1px solid var(--line); border-radius: 8px; background: var(--paper); min-height: 38px; padding: 7px 12px; font-weight: 650; font-size: 13px; }
+    .button:hover { border-color: var(--green); background: var(--green-light); }
+    .primary, .primary:hover { color: white; background: var(--green); border-color: var(--green); }
+    .primary:hover { background: #104c3a; }
+    .workspace { display: grid; align-items: start; gap: 14px; }
+    .workspace-a { grid-template-columns: minmax(290px, .78fr) minmax(0, 1.22fr); }
+    .workspace-b { grid-template-columns: minmax(230px, .8fr) minmax(280px, 1.25fr) minmax(230px, .85fr); }
+    .workspace-c { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); max-width: 1200px; margin: auto; }
+    .workspace-c.single { display: block; max-width: 720px; margin: 0 auto; }
+    .stack { display: grid; gap: 14px; min-width: 0; }
+    .panel { background: var(--paper); border: 1px solid var(--line); border-radius: 13px; min-width: 0; }
+    .body { padding: 20px; }
+    .tabs, .panel-bar { border-bottom: 1px solid var(--line); display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 48px; padding: 0 14px; }
+    .panel-bar { justify-content: space-between; gap: 6px 14px; padding-block: 6px; }
+    .tab, .stage { border: 0; background: transparent; padding: 11px 8px 10px; min-height: 46px; border-bottom: 2px solid transparent; font-size: 13px; font-weight: 650; color: var(--muted); }
+    .tab[aria-pressed=true], .stage[aria-current=step] { border-color: var(--green); color: var(--green); }
+    .panel-heading, .file { font-size: 13px; font-weight: 750; margin: 0; }
+    .soft { font-size: 13px; color: var(--muted); }
+    ul.rules { margin: 8px 0 16px; padding-left: 20px; }
+    .rules li { margin-bottom: 5px; }
+    .example, .hint-list { margin: 0 0 15px; padding: 12px 14px; background: var(--bg); border-radius: 8px; font-size: 14px; }
+    .hint-list { padding-left: 31px; margin-top: 12px; }
+    pre, code, .code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    p code, li code { background: var(--bg); padding: 2px 4px; border-radius: 4px; overflow-wrap: anywhere; }
+    .code {
+      display: block; width: 100%; min-height: 222px; padding: 19px 18px; margin: 0; resize: vertical;
+      border: 0; border-radius: 0; background: #14251f; color: #e2eee4; font-size: 13px;
+      line-height: 1.65; tab-size: 2; overflow: auto; white-space: pre;
+    }
+    .code:last-child { border-radius: 0 0 12px 12px; }
+    .code:focus-visible { outline-offset: -3px; }
+    .editor-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 9px 14px; min-height: 38px; }
+    .reference { white-space: pre-wrap; overflow-wrap: anywhere; margin: 12px 0; padding: 12px; background: var(--bg); border-radius: 8px; font-size: 12px; }
+    .preview { margin: 10px 0 0; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: #f8faf7; }
+    .preview-top { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; justify-content: space-between; }
+    .counter { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+    .counter .button { width: 40px; font-size: 18px; padding: 4px; }
+    .counter output { font: 700 18px/1 ui-monospace, monospace; min-width: 25px; text-align: center; }
+    .tests { margin: 0; padding: 0; list-style: none; }
+    .tests li { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 9px; padding: 9px 0; border-top: 1px solid var(--line); }
+    .tests li:first-child { border-top: 0; padding-top: 0; }
+    .tests li:last-child { padding-bottom: 0; }
+    .tests li span:last-child { color: var(--muted); font-size: 12px; }
+    .pass { color: var(--green); }
+    .fail { color: var(--red); }
+    .feedback { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 16px; }
+    .feedback textarea { width: 100%; margin: 8px 0; padding: 8px; border: 1px solid var(--line); border-radius: 7px; resize: vertical; color: var(--ink); }
+    .feedback button[aria-pressed=true] { border-color: var(--green); background: var(--green-light); }
+    .feedback p { margin-top: 8px; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .next { border-top: 1px solid var(--line); padding-top: 15px; margin-top: 17px; }
+    .steps { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin: 0 auto 15px; }
+    .switcher { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 9px; max-width: calc(100% - 18px); padding: 5px; background: #24352f; color: white; border-radius: 12px; box-shadow: 0 6px 22px #172a2638; }
+    .switcher button { background: #384b42; color: white; border: 0; border-radius: 8px; font-size: 18px; min-width: 34px; min-height: 34px; }
+    .switcher span { min-width: 195px; font-size: 12px; font-weight: 700; text-align: center; white-space: nowrap; }
+    @media (max-width: 1000px) {
+      .workspace-b { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); }
+      .workspace-b .outputs { grid-column: 2; }
+    }
+    @media (max-width: 680px) {
+      .top { padding-inline: 14px; }
+      main { padding: 16px 12px; }
+      .workspace { grid-template-columns: minmax(0, 1fr); }
+      .workspace-b .outputs { grid-column: auto; }
+      .workspace-c .editor { grid-row: 1; }
+      .body { padding: 15px; }
+      .code { font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="mark" aria-hidden="true">⌘</span>Практика</div>
+    <div class="guest">Гостевой режим</div>
+  </header>
+  <main id="app"></main>
+  <nav class="switcher" aria-label="Варианты прототипа">
+    <button data-cycle="-1" aria-label="Предыдущий вариант">‹</button>
+    <span id="current-variant" aria-live="polite"></span>
+    <button data-cycle="1" aria-label="Следующий вариант">›</button>
+  </nav>
+
+  <script>
+    const variants = { A: 'Две панели', B: 'Три колонки', C: 'По шагам' };
+    const catalog = [
+      {
+        title: 'Выбор количества товара',
+        intro: 'В карточке товара есть кнопки «−» и «+». Исправьте логику обновления количества. Проверьте в превью, что кнопки соблюдают границы.',
+        rules: ['«+» увеличивает количество на 1, «−» уменьшает на 1.', 'Минимальное количество — 0. Максимальное — остаток товара.'],
+        example: 'Остаток — 3. После «−» на 0 остаётся 0. После «+» на 2 получится 3.',
+        name: 'nextQuantity', file: 'nextQuantity.js', product: 'Кофе в зёрнах', limit: 3,
+        label: 'В наличии', upper: 'На верхней границе «+» оставляет 3',
+        starter: 'export function nextQuantity(quantity, step, stock) {\n  const next = quantity + step;\n  return Math.min(stock, next);\n}',
+        solution: 'export function nextQuantity(quantity, step, stock) {\n  const next = quantity + step;\n  return Math.max(0, Math.min(stock, next));\n}',
+        hints: ['Нажмите «−» в превью при количестве 0 и сравните результат с условием.', 'Math.min ограничивает значение сверху. Math.max может ограничить его снизу.'],
+        analysis: 'Обновление ограничено с двух сторон. Math.min удерживает значение в пределах остатка. Затем Math.max поднимает отрицательный результат до нуля.',
+        followup: 'Как обновить количество, если новый остаток пришёл с сервера, пока пользователь нажимал «+»?',
+        followupAnswer: 'Ограничьте текущее количество новым остатком и используйте функциональное обновление состояния, когда новое значение зависит от предыдущего.',
+        startValue: 0,
+        startingChange: (value, step, max) => Math.min(max, value + step)
+      },
+      {
+        title: 'Оценка товара',
+        intro: 'Пользователь выставляет оценку с помощью кнопок «−» и «+». Допишите ограничение, чтобы оценка оставалась в диапазоне от 0 до 5.',
+        rules: ['Каждое нажатие меняет оценку на 1.', 'Минимум — 0. Максимум — 5.'],
+        example: 'При оценке 5 нажатие «+» оставляет значение 5.',
+        name: 'nextRating', file: 'nextRating.js', product: 'Оценка покупки', limit: 5,
+        label: 'Максимальная оценка', upper: 'На верхней границе «+» оставляет 5',
+        starter: 'export function nextRating(rating, step, max) {\n  const next = rating + step;\n  return Math.max(0, next);\n}',
+        solution: 'export function nextRating(rating, step, max) {\n  const next = rating + step;\n  return Math.max(0, Math.min(max, next));\n}',
+        hints: ['Проверьте «+» при максимальной оценке.', 'Используйте Math.min для верхней границы.'],
+        analysis: 'Ограничьте значение сначала максимальной оценкой, затем нулём.',
+        followup: 'Как сделать шкалу доступной с клавиатуры?',
+        followupAnswer: 'При использовании кнопок дайте им понятные доступные имена и объявляйте новое значение после изменения.',
+        startValue: 0,
+        startingChange: (value, step) => Math.max(0, value + step)
+      }
+    ];
+    const sessions = catalog.map(task => ({
+      code: task.starter, left: 'condition', output: 'preview', stage: 'condition',
+      hints: 0, tests: null, error: '', running: false, lastRun: task.starter,
+      preview: task.startValue, values: null, vote: '', feedback: '', submitted: false
+    }));
+    const app = document.querySelector('#app');
+    const params = new URLSearchParams(location.search);
+    let variant = Object.hasOwn(variants, params.get('variant')) ? params.get('variant') : 'A';
+    let index = 0;
+    let task = catalog[index];
+    let session = sessions[index];
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, character => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[character]));
+    }
+
+    function button(action, label, style = '') {
+      return `<button class="button ${style}" data-action="${action}">${label}</button>`;
+    }
+
+    function tab(action, label, selected) {
+      return `<button class="tab" data-action="${action}" aria-pressed="${selected}">${label}</button>`;
+    }
+
+    function header() {
+      const next = index === 0 && session.tests?.every(test => test.pass) && session.lastRun === session.code;
+      return `<div class="context"><div>
+        <p>Подборка «Практика React» <span class="progress">${index + 1} из ${catalog.length}</span></p>
+        <h1>${task.title}</h1>
+      </div>${next ? button('next', 'Следующая задача →') : index === 1 ? button('previous', '← Предыдущая задача') : ''}</div>`;
+    }
+
+    function condition() {
+      return `<div class="body">
+        <h2>Что нужно сделать</h2>
+        <p>${task.intro}</p>
+        <ul class="rules">${task.rules.map(rule => `<li>${rule}</li>`).join('')}</ul>
+        <h3>Пример</h3><div class="example">${task.example}</div>
+        <div class="actions">
+          ${session.hints < task.hints.length ? button('hint', session.hints ? 'Ещё подсказка' : 'Показать подсказку') : ''}
+          <span class="soft">Подсказки ${session.hints} из ${task.hints.length}</span>
+        </div>
+        ${session.hints ? `<ol class="hint-list">${task.hints.slice(0, session.hints).map(hint => `<li>${hint}</li>`).join('')}</ol>` : ''}
+      </div>`;
+    }
+
+    function feedback() {
+      return `<form class="feedback" aria-label="Отзыв о разборе">
+        <h3>Разбор был полезен?</h3>
+        <div class="actions" role="group" aria-label="Оценка разбора">
+          <button type="button" class="button" data-action="up" aria-pressed="${session.vote === 'up'}">Да 👍</button>
+          <button type="button" class="button" data-action="down" aria-pressed="${session.vote === 'down'}">Нет 👎</button>
+        </div>
+        <label class="soft" for="feedback">Комментарий (необязательно)</label>
+        <textarea id="feedback" rows="2" placeholder="Что помогло или чего не хватило?">${escapeHtml(session.feedback)}</textarea>
+        <button class="button" type="submit">Оставить отзыв</button>
+        <p id="feedback-status" class="soft" role="status">${session.submitted ? 'Спасибо за отзыв. В прототипе он хранится до закрытия страницы.' : ''}</p>
+      </form>`;
+    }
+
+    function solution() {
+      return `<div class="body">
+        <h2>Разбор решения</h2>
+        <p>${task.analysis}</p>
+        <pre class="reference"><code>${escapeHtml(task.solution)}</code></pre>
+        <p class="soft">Сложность по времени и памяти — O(1).</p>
+        <h3>Вопрос интервьюера</h3>
+        <details ${session.followupOpen ? 'open' : ''}><summary>${task.followup}</summary><p>${task.followupAnswer}</p></details>
+        ${feedback()}
+        <div class="next">${index === 0 ? button('next', 'Следующая задача →', 'primary') : button('previous', '← Вернуться к первой задаче')}</div>
+      </div>`;
+    }
+
+    function editor(readOnly = false) {
+      return `<section class="panel editor" aria-label="Редактор">
+        <div class="panel-bar"><span class="file">${task.file}${readOnly ? ' · Ваш код' : ''}</span>
+          ${readOnly ? button('stage-code', 'Вернуться к коду') : `<button class="button primary" data-action="run" ${session.running ? 'disabled' : ''}>${session.running ? 'Проверяем…' : '▶ Запустить тесты'}</button>`}
+        </div>
+        ${readOnly ? `<pre class="code" aria-label="Ваш код"><code>${escapeHtml(session.code)}</code></pre>` : `
+          <textarea id="code" class="code" aria-label="Код решения" rows="9" spellcheck="false" wrap="off">${escapeHtml(session.code)}</textarea>
+          <div class="editor-foot"><span class="soft">JavaScript</span><span id="draft-status" class="soft" role="status">${draftStatus()}</span></div>`}
+      </section>`;
+    }
+
+    function draftStatus() {
+      return session.code === session.lastRun ? 'Превью использует текущий код' : 'Код изменился. Запустите тесты для обновления превью.';
+    }
+
+    function preview(showTitle = true) {
+      return `<div class="body">
+        ${showTitle ? '<h2>Превью React</h2>' : ''}
+        <p class="soft">Проверьте поведение кнопок. Превью обновляется при запуске тестов.</p>
+        <div class="preview">
+          <div class="preview-top"><strong>${task.product}</strong><span class="soft">${task.label} · ${task.limit}</span></div>
+          <div class="counter">
+            <button class="button" data-action="decrease" aria-label="Уменьшить">−</button>
+            <output id="quantity" aria-label="Текущее значение">${escapeHtml(session.preview)}</output>
+            <button class="button" data-action="increase" aria-label="Увеличить">+</button>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    function testCount() {
+      if (!session.tests) return '';
+      return ` · ${session.tests.filter(test => test.pass).length}/${session.tests.length}`;
+    }
+
+    function testResults() {
+      return `<div class="body" aria-live="polite">
+        ${session.error ? `<p class="fail">${escapeHtml(session.error)}</p>` : ''}
+        ${session.lastRun !== session.code && session.tests ? '<p class="soft">Результаты предыдущего запуска.</p>' : ''}
+        ${session.tests ? `<ul class="tests">
+          ${session.tests.map(test => `<li>
+            <strong class="${test.pass ? 'pass' : 'fail'}">${test.pass ? '✓' : '×'}</strong>
+            <strong>${test.label}</strong>
+            <span>Ожидалось ${test.expected}, получено ${escapeHtml(test.actual)}.</span>
+          </li>`).join('')}
+        </ul>` : '<p class="soft">Запустите тесты, чтобы увидеть результаты проверки.</p>'}
+      </div>`;
+    }
+
+    function variantA() {
+      return `<div class="workspace workspace-a">
+        <section class="panel"><div class="tabs" role="group" aria-label="Материалы задачи">
+          ${tab('condition', 'Условие', session.left === 'condition')}
+          ${tab('solution', 'Решение', session.left === 'solution')}
+        </div>${session.left === 'condition' ? condition() : solution()}</section>
+        <div class="stack">${editor()}
+          <section class="panel"><div class="tabs" role="group" aria-label="Область проверки">
+            ${tab('preview', 'Превью React', session.output === 'preview')}
+            ${tab('results', 'Тесты' + testCount(), session.output === 'results')}
+          </div>${session.output === 'preview' ? preview(false) : testResults()}</section>
+        </div>
+      </div>`;
+    }
+
+    function variantB() {
+      return `<div class="workspace workspace-b">
+        <section class="panel"><div class="panel-bar"><strong class="panel-heading">${session.left === 'condition' ? 'Условие' : 'Разбор'}</strong>
+          ${button(session.left === 'condition' ? 'solution' : 'condition', session.left === 'condition' ? 'К разбору' : 'К условию')}
+        </div>${session.left === 'condition' ? condition() : solution()}</section>
+        ${editor()}
+        <div class="stack outputs">
+          <section class="panel">${preview()}</section>
+          <section class="panel"><div class="panel-bar"><h2 class="panel-heading">Тесты${testCount()}</h2></div>${testResults()}</section>
+        </div>
+      </div>`;
+    }
+
+    function variantC() {
+      const stages = { condition: 'Условие', code: 'Код и проверка', solution: 'Разбор' };
+      const steps = Object.entries(stages).map(([key, label]) => `<button class="stage" data-action="stage-${key}" ${session.stage === key ? 'aria-current="step"' : ''}>${label}</button>`).join('');
+      let content = `<div class="workspace workspace-c single"><section class="panel">${condition()}<div class="body">${button('stage-code', 'Перейти к коду →', 'primary')}</div></section></div>`;
+      if (session.stage === 'code') {
+        content = `<div class="workspace workspace-c">${editor()}
+          <div class="stack"><section class="panel">${preview()}</section>
+          <section class="panel"><div class="panel-bar"><h2 class="panel-heading">Результаты тестов${testCount()}</h2></div>${testResults()}</section>
+          ${button('stage-solution', 'Перейти к разбору →', 'primary')}</div></div>`;
+      }
+      if (session.stage === 'solution') {
+        content = `<div class="workspace workspace-c"><section class="panel">${solution()}</section>${editor(true)}</div>`;
+      }
+      return `<nav class="steps" aria-label="Шаги тренировки">${steps}</nav>${content}`;
+    }
+
+    function render() {
+      const position = app.querySelector('#code')?.scrollTop ?? 0;
+      const activeAction = document.activeElement?.dataset.action;
+      app.innerHTML = header() + { A: variantA, B: variantB, C: variantC }[variant]();
+      const code = app.querySelector('#code');
+      if (code) code.scrollTop = position;
+      if (activeAction) {
+        const previousButton = [...app.querySelectorAll('button[data-action]')].find(
+          control => control.dataset.action === activeAction && !control.disabled
+        );
+        previousButton?.focus({ preventScroll: true });
+      }
+      document.querySelector('#current-variant').textContent = `${variant} · ${variants[variant]} · прототип`;
+    }
+
+    function switchVariant(direction) {
+      const keys = Object.keys(variants);
+      variant = keys[(keys.indexOf(variant) + direction + keys.length) % keys.length];
+      params.set('variant', variant);
+      history.replaceState(null, '', '?' + params);
+      render();
+    }
+
+    const runnerSource = `
+      onmessage = ({ data: { name, code, limit } }) => {
+        try {
+          const solve = new Function(
+            '"use strict";\\n' + code.replace(/^\\s*export\\s+(?=function|const|let|var)/gm, '') +
+            '\\nreturn ' + name + ';'
+          )();
+          const values = [];
+          for (let value = -1; value <= limit + 1; value++) {
+            for (const step of [-1, 1]) {
+              const next = solve(value, step, limit);
+              values.push([[value, step].join(','), Number.isFinite(next) ? next : String(next)]);
+            }
+          }
+          postMessage({ values });
+        } catch (error) {
+          postMessage({ error: error.message });
+        }
+      };
+    `;
+
+    function evaluateCode(code, task) {
+      return new Promise(resolve => {
+        const workerUrl = URL.createObjectURL(new Blob([runnerSource], { type: 'text/javascript' }));
+        const worker = new Worker(workerUrl);
+        const finish = result => {
+          clearTimeout(timeout);
+          worker.terminate();
+          URL.revokeObjectURL(workerUrl);
+          resolve(result);
+        };
+        const timeout = setTimeout(() => finish({ error: 'Код не завершился за 2 секунды.' }), 2000);
+        worker.onmessage = event => finish(event.data);
+        worker.onerror = () => finish({ error: 'Не удалось запустить проверку.' });
+        worker.postMessage({ name: task.name, code, limit: task.limit });
+      });
+    }
+
+    async function runTests() {
+      const currentTask = task;
+      const currentSession = session;
+      const code = currentSession.code;
+      if (currentSession.stage === 'condition') currentSession.stage = 'code';
+      currentSession.running = true;
+      render();
+      const { values, error } = await evaluateCode(code, currentTask);
+      currentSession.running = false;
+      currentSession.error = error ? 'Ошибка запуска — ' + error : '';
+      currentSession.tests = null;
+      currentSession.output = 'results';
+      if (values) {
+        const results = new Map(values);
+        const cases = [
+          ['На нуле «−» оставляет 0', 0, -1, 0],
+          ['В пределах остатка «+» увеличивает значение', 1, 1, 2],
+          [currentTask.upper, currentTask.limit, 1, currentTask.limit]
+        ];
+        currentSession.lastRun = code;
+        currentSession.preview = currentTask.startValue;
+        currentSession.values = results;
+        currentSession.tests = cases.map(([label, value, step, expected]) => {
+          const actual = results.get([value, step].join(','));
+          return { label, expected, actual, pass: actual === expected };
+        });
+      }
+      if (currentSession === session) render();
+    }
+
+    function changePreview(step) {
+      const value = session.preview;
+      const next = session.values ? session.values.get([value, step].join(',')) : task.startingChange(value, step, task.limit);
+      session.preview = next ?? value;
+      app.querySelector('#quantity').value = session.preview;
+    }
+
+    function navigateTask(nextIndex) {
+      index = nextIndex;
+      task = catalog[index];
+      session = sessions[index];
+      render();
+      window.scrollTo(0, 0);
+      const heading = app.querySelector('h1');
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
+
+    app.addEventListener('click', event => {
+      const action = event.target.closest('button[data-action]')?.dataset.action;
+      if (!action) return;
+      if (action === 'run') return runTests();
+      if (action === 'next') return navigateTask(1);
+      if (action === 'previous') return navigateTask(0);
+      if (action === 'decrease' || action === 'increase') return changePreview(action === 'increase' ? 1 : -1);
+      if (action.startsWith('stage-')) {
+        session.stage = action.slice(6);
+        session.left = session.stage === 'solution' ? 'solution' : 'condition';
+      }
+      if (action === 'condition' || action === 'solution') {
+        session.left = action;
+        session.stage = action;
+      }
+      if (action === 'preview' || action === 'results') session.output = action;
+      if (action === 'hint') session.hints++;
+      if (action === 'up' || action === 'down') {
+        session.vote = action;
+        session.submitted = false;
+      }
+      render();
+    });
+    app.addEventListener('input', event => {
+      if (event.target.id === 'code') {
+        session.code = event.target.value;
+        app.querySelector('#draft-status').textContent = draftStatus();
+        const staleNext = app.querySelector('.context [data-action=next]');
+        if (staleNext && session.code !== session.lastRun) staleNext.remove();
+      }
+      if (event.target.id === 'feedback') {
+        session.feedback = event.target.value;
+        session.submitted = false;
+        app.querySelector('#feedback-status').textContent = '';
+      }
+    });
+    app.addEventListener('toggle', event => {
+      if (event.target.matches('details')) session.followupOpen = event.target.open;
+    }, true);
+    app.addEventListener('submit', event => {
+      event.preventDefault();
+      const status = app.querySelector('#feedback-status');
+      if (!session.vote && !session.feedback.trim()) {
+        status.textContent = 'Выберите оценку или напишите комментарий.';
+        return;
+      }
+      session.submitted = true;
+      status.textContent = 'Спасибо за отзыв. В прототипе он хранится до закрытия страницы.';
+    });
+    document.querySelector('.switcher').addEventListener('click', event => {
+      const control = event.target.closest('[data-cycle]');
+      if (control) switchVariant(Number(control.dataset.cycle));
+    });
+    document.addEventListener('keydown', event => {
+      if (event.target.closest('input, textarea, select, [contenteditable]') || event.altKey || event.metaKey || event.ctrlKey) return;
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        switchVariant(event.key === 'ArrowLeft' ? -1 : 1);
+      }
+    });
+    render();
+  </script>
+</body>
+</html>
